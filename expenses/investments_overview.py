@@ -23,7 +23,7 @@ from django.utils.translation import gettext as _
 
 from .account_types import STRATEGY, investment_codes, is_liability, strategy_for
 from .ledger_read_service import LedgerReadService
-from .models import Account, FundNAVCache, Holding, RecurringTransaction, Valuation
+from .models import Account, EquityPriceCache, FundNAVCache, Holding, RecurringTransaction, Valuation
 from .services import LoanService
 
 ZERO = Decimal('0.00')
@@ -92,7 +92,17 @@ def _holding_rows(user, accounts, balances, rate_for):
     # Net worth values a holding with no recorded valuation at its fund's latest cached NAV, so the report does too
     codes = {h.scheme_code for rows in by_account.values() for h in rows if h.scheme_code}
     navs = dict(FundNAVCache.objects.filter(scheme_code__in=codes).values_list('scheme_code', 'latest_nav')) if codes else {}
-
+    stock_pairs = {
+        (h.equity_symbol, h.exchange or 'NSE')
+        for rows in by_account.values()
+        for h in rows
+        if h.instrument_type == 'STOCK' and h.equity_symbol
+    }
+    stock_prices = {
+        (row.symbol, row.exchange): row.latest_price
+        for row in EquityPriceCache.objects.filter(symbol__in=[s for s, _ in stock_pairs])
+        if (row.symbol, row.exchange) in stock_pairs and row.latest_price is not None
+    } if stock_pairs else {}
     blocks, invested, tracked_current, holdings_value = [], ZERO, ZERO, ZERO
     for account in accounts:
         rows, listed, block_cost, block_current = [], ZERO, ZERO, ZERO
@@ -101,16 +111,23 @@ def _holding_rows(user, accounts, balances, rate_for):
         for holding in by_account.get(account.pk, []):
             valuation = holding.valuations.first() if accrued else None
             cost = holding.cost_basis
-            cached_nav = navs.get(holding.scheme_code) if (accrued and not valuation and holding.scheme_code) else None
+            if not accrued or valuation:
+                cached_price = None
+            elif holding.instrument_type == 'STOCK' and holding.equity_symbol:
+                cached_price = stock_prices.get((holding.equity_symbol, holding.exchange or 'NSE'))
+            elif holding.scheme_code:
+                cached_price = navs.get(holding.scheme_code)
+            else:
+                cached_price = None
             if valuation:
                 current = valuation.value_for(holding.units)
-            elif cached_nav is not None and holding.units:
-                current = (holding.units * cached_nav).quantize(Decimal('0.01'))
+            elif cached_price is not None and holding.units:
+                current = (holding.units * cached_price).quantize(Decimal('0.01'))
             else:
                 current = cost
             rate = rate_for(holding.currency)
             current_base, cost_base = (current * rate).quantize(Decimal('0.01')), (cost * rate).quantize(Decimal('0.01'))
-            has_gain = bool((valuation or (cached_nav is not None and holding.units)) and cost > 0)
+            has_gain = bool((valuation or (cached_price is not None and holding.units)) and cost > 0)
             if current_base <= 0 and cost_base <= 0:
                 continue
             invested += cost_base

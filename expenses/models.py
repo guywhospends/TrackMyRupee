@@ -3677,6 +3677,8 @@ class Holding(models.Model):
     currency = models.CharField(max_length=5, choices=CURRENCY_CHOICES, default='₹')
     is_active = models.BooleanField(default=True)
     scheme_code = models.CharField(max_length=50, null=True, blank=True, db_index=True)
+    exchange = models.CharField(max_length=10, choices=[('NSE', 'NSE'), ('BSE', 'BSE')], null=True, blank=True, db_index=True)
+    equity_symbol = models.CharField(max_length=30, null=True, blank=True, db_index=True)
     isin = models.CharField(max_length=50, null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -4175,3 +4177,20 @@ class OnboardingEvent(models.Model):
     def __str__(self):
         return f"{self.user.username} - {self.event} ({self.created_at.strftime('%Y-%m-%d %H:%M')})"
 
+class EquityPriceCache(models.Model):
+    symbol = models.CharField(max_length=30, db_index=True)
+    exchange = models.CharField(max_length=10, default='NSE', db_index=True)
+    company_name = models.CharField(max_length=255, null=True, blank=True)
+    isin = models.CharField(max_length=50, null=True, blank=True, db_index=True)
+    latest_price = models.DecimalField(max_digits=15, decimal_places=4, null=True, blank=True)
+    price_as_of_date = models.DateField(null=True, blank=True)
+    last_fetch_attempt_at = models.DateTimeField(null=True, blank=True)
+    last_fetch_error = models.TextField(null=True, blank=True)
+    consecutive_failure_count = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['symbol', 'exchange'], name='equity_price_cache_unique'),
+        ]
