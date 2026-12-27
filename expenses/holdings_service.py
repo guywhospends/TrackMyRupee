@@ -842,3 +842,25 @@ def record_instalment(recurring, transfer):
                 "SIP instalment of recurring %s on %s for %s not recorded: %s", recurring.pk, transfer.date,
                 fund.pk, exc, exc_info=not isinstance(exc, HoldingError))
     return made
+EXCHANGE_CHOICES = {'NSE', 'BSE'}
+SYMBOL_RE = re.compile(r'^[A-Z0-9._-]{1,30}$')
+
+
+def clean_exchange(value) -> str:
+    code = str(value or '').strip().upper()
+    if not code:
+        return ''
+    if code not in EXCHANGE_CHOICES:
+        raise HoldingError(_('Exchange must be NSE or BSE.'))
+    return code
+
+
+def clean_equity_symbol(value) -> str:
+    sym = str(value or '').strip().upper()
+    if not sym:
+        return ''
+    if sym.endswith(('.NS', '.BO')):
+        sym = sym[:-3]
+    if not SYMBOL_RE.fullmatch(sym):
+        raise HoldingError(_('Enter a valid NSE or BSE stock symbol (for example, RELIANCE or TCS).'))
+    return sym
