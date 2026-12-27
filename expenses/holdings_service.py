@@ -60,7 +60,7 @@ def clean_scheme_code(value) -> str:
     return code
 
 EXCHANGE_CHOICES = {'NSE', 'BSE'}
-SYMBOL_RE = re.compile(r'^[A-Z0-9._-]{1,30}$')
+SYMBOL_RE = re.compile(r'^[A-Z0-9&.-]{1,20}$')
 
 
 def clean_exchange(value) -> str:
