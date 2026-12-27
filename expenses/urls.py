@@ -116,6 +116,7 @@ urlpatterns = [
     path('family/members/<int:pk>/make-owner/', views.family_member_make_owner_view, name='family-member-make-owner'),
     path('family/members/<int:pk>/remove/', views.family_member_remove_view, name='family-member-remove'),
     path('api/amfi-schemes/search/', views.search_amfi_schemes, name='search-amfi-schemes'),
+    path('api/equities/search/', views.search_indian_equities_view, name='search-indian-equities'),
     path('api/filters/options/', views.FilterOptionsView.as_view(), name='filter-options-api'),
     path('holdings/', views.HoldingsListView.as_view(), name='holding-list'),
     path('holdings/add/', views.holding_create_view, name='holding-create-global'),
