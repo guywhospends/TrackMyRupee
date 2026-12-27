@@ -597,7 +597,7 @@ def delete_purchase(tx):
     tx.delete()
 
 
-def create_holding(account, *, name, units=None, price=None, amount=None, date=None, scheme_code='', isin='',
+def create_holding(account, *, name, units=None, price=None, amount=None, date=None, scheme_code='', isin='', exchange='', equity_symbol='', 
                    transfer=None, estimate=None, before_cutoff=True):
     """A new holding with its first purchase. Give units and price/amount, or just an amount for a mutual fund
     to have it priced from the NAV. Returns the holding (its NAV is fetched by the caller)."""
@@ -619,6 +619,8 @@ def create_holding(account, *, name, units=None, price=None, amount=None, date=N
         holding = Holding.objects.create(
             account=account, instrument_name=name[:255], instrument_type=instrument_type, units=Decimal('0'),
             avg_cost=None, currency=account.currency, scheme_code=scheme_code or None,
+            exchange=clean_exchange if instrument_type == "STOCK" else None ,
+            equity_symbol=clean_symbol if instrument_type == "STOCK" else None,
             isin=(isin or '').strip() or None, is_active=True,
         )
         add_purchase(holding, date=purchase_date, units=units, price=price, amount=amount, transfer=transfer,
