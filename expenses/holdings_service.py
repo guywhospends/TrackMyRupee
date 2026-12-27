@@ -59,6 +59,28 @@ def clean_scheme_code(value) -> str:
         raise HoldingError(_('A fund code is a number, for example 101234.'))
     return code
 
+EXCHANGE_CHOICES = {'NSE', 'BSE'}
+SYMBOL_RE = re.compile(r'^[A-Z0-9._-]{1,30}$')
+
+
+def clean_exchange(value) -> str:
+    code = str(value or '').strip().upper()
+    if not code:
+        return ''
+    if code not in EXCHANGE_CHOICES:
+        raise HoldingError(_('Exchange must be NSE or BSE.'))
+    return code
+
+
+def clean_equity_symbol(value) -> str:
+    sym = str(value or '').strip().upper()
+    if not sym:
+        return ''
+    if sym.endswith(('.NS', '.BO')):
+        sym = sym[:-3]
+    if not SYMBOL_RE.fullmatch(sym):
+        raise HoldingError(_('Enter a valid NSE or BSE stock symbol (for example, RELIANCE or TCS).'))
+    return sym
 
 def _positive(value, label):
     if value is None or str(value).strip() == '':
@@ -610,6 +632,8 @@ def create_holding(account, *, name, units=None, price=None, amount=None, date=N
         raise HoldingError(_('Holdings can only be added to Mutual Fund, Demat, ETF, SGB, ULIP or Gold accounts.'))
     instrument_type = instrument_type_for(account)
     scheme_code = clean_scheme_code(scheme_code) or resolve_scheme_code(name, instrument_type)
+    clean_exch = clean_exchange(exchange) if instrument_type == 'STOCK' else ''
+    clean_sym = clean_equity_symbol(equity_symbol) if instrument_type == 'STOCK' else ''
     purchase_date = _check_date(date)
     if estimate is None and wants_estimate(units, price, amount):
         estimate = estimate_purchase_terms(scheme_code, name, purchase_date, amount, before_cutoff)
@@ -619,8 +643,8 @@ def create_holding(account, *, name, units=None, price=None, amount=None, date=N
         holding = Holding.objects.create(
             account=account, instrument_name=name[:255], instrument_type=instrument_type, units=Decimal('0'),
             avg_cost=None, currency=account.currency, scheme_code=scheme_code or None,
-            exchange=clean_exchange if instrument_type == "STOCK" else None ,
-            equity_symbol=clean_symbol if instrument_type == "STOCK" else None,
+            exchange=clean_exch or None,
+            equity_symbol=clean_sym or None,
             isin=(isin or '').strip() or None, is_active=True,
         )
         add_purchase(holding, date=purchase_date, units=units, price=price, amount=amount, transfer=transfer,
